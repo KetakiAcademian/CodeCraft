@@ -1,0 +1,67 @@
+name: CodeCraft CI Engine
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-test:
+    name: Node.js Backend E2E Test
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+        cache-dependency-path: 'server2/package-lock.json'
+
+    - name: Install Backend Dependencies
+      run: |
+        cd server2
+        npm ci
+
+    - name: Run E2E Test Suite
+      run: |
+        cd server2
+        npm test
+      env:
+        PORT: 5001
+        JWT_SECRET: test_ci_secret_key_12345
+        JWT_EXPIRE: 30d
+        PISTON_API_URL: https://emkc.org/api/v2/piston/execute
+
+  frontend-build:
+    name: React Frontend Build Verification
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Use Node.js 18.x
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18.x'
+        cache: 'npm'
+        cache-dependency-path: 'frontend/package-lock.json'
+
+    - name: Install Frontend Dependencies
+      run: |
+        cd frontend
+        npm ci
+
+    - name: Build Vite Production Bundle
+      run: |
+        cd frontend
+        npm run build
+      env:
+        VITE_API_URL: http://localhost:5001/api
